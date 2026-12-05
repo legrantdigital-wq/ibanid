@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101713">
+<title>LEGRANT DIGITAL | IBAN Yönetimi</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{color-scheme:dark;--bg:#0c100e;--panel:#151c18;--panel2:#1c2620;--line:#2b3930;--text:#f1f5f1;--muted:#9aa99e;--green:#a6e3b5;--red:#ffb4aa}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#17251c 0,#0c100e 55%);color:var(--text);font:15px/1.5 system-ui,sans-serif;min-height:100vh;padding:22px}
+.wrap{max-width:900px;margin:auto}.brand{font-size:12px;letter-spacing:.2em;color:var(--green);font-weight:800;margin:8px 0 24px}.brand span{display:inline-grid;place-items:center;background:var(--green);color:#102016;border-radius:9px;width:30px;height:30px;margin-right:9px;letter-spacing:0}
+h1{font-size:clamp(27px,5vw,40px);letter-spacing:-.04em;margin:0 0 6px}.muted{color:var(--muted)}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px}
+.card{background:rgba(21,28,24,.94);border:1px solid var(--line);border-radius:20px;padding:22px;margin:16px 0;box-shadow:0 18px 50px #0002}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.field{display:flex;flex-direction:column;gap:6px}.full{grid-column:1/-1}label{font-size:12px;color:var(--muted);font-weight:700}
+input{width:100%;background:#0e1410;border:1px solid var(--line);border-radius:11px;padding:13px;color:var(--text);font:inherit;outline:none}input:focus{border-color:var(--green)}
+button{border:0;border-radius:11px;padding:12px 16px;font:700 14px system-ui;cursor:pointer;background:var(--green);color:#102016;display:inline-flex;justify-content:center;align-items:center;gap:7px}
+button.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}button.danger{background:#42221f;color:var(--red)}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px}.hidden{display:none!important}.notice{padding:12px 14px;border-radius:12px;background:#203b2a;color:#d7f7df;margin:12px 0;font-size:13px}.error{background:#3b211f;color:#ffd2cc}
+.stats{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}.stat{background:var(--panel2);padding:12px 16px;border-radius:12px;min-width:120px}.stat b{display:block;font-size:24px}.stat small{color:var(--muted)}
+.list{display:grid;gap:10px}.item{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:15px;background:#101713;border:1px solid var(--line);border-radius:14px}.item-main{min-width:0}.code{color:var(--green);font-size:12px;font-weight:800;letter-spacing:.08em}.name{font-weight:750;overflow-wrap:anywhere}.iban{font-size:12px;color:var(--muted);overflow-wrap:anywhere}.item-actions{display:flex;gap:7px;flex-wrap:wrap}.item-actions button{padding:9px 11px;font-size:12px}.warning{border:1px solid #765d2c;background:#302817;color:#f2dcae;padding:12px 14px;border-radius:12px;font-size:12px;margin:16px 0}
+@media(max-width:620px){body{padding:15px}.card{padding:17px}.grid{grid-template-columns:1fr}.full{grid-column:auto}.top{align-items:flex-start;flex-direction:column}.item{align-items:flex-start;flex-direction:column}.item-actions{width:100%}.item-actions button{flex:1}}
+</style></head>
+<body><main class="wrap">
+<div class="brand"><span>LD</span> LEGRANT DIGITAL</div>
+<div class="top"><div><h1>IBAN yönetimi</h1><div class="muted">Kayıt ekle, düzenle, sil ve müşteri bağlantısını kopyala.</div></div><button id="refresh" class="secondary">Yenile</button></div>
+<div class="warning">DİKKAT: Bu panel giriş/şifre istemez. Adresi bilen herkes kayıtları değiştirebilir veya silebilir. Bu sürüm yalnızca deneme ve güvenilen ortam içindir.</div>
+<div class="stats"><div class="stat"><b id="count">0</b><small>Toplam kayıt</small></div><div class="stat"><b id="activeCount">0</b><small>Aktif kayıt</small></div></div>
+<section class="card">
+<h2 id="formTitle" style="margin:0 0 15px">Yeni IBAN ekle</h2>
+<form id="recordForm" class="grid">
+<div class="field"><label for="holder">Hesap sahibi</label><input id="holder" maxlength="100" placeholder="Ad Soyad" required></div>
+<div class="field"><label for="bank">Banka (isteğe bağlı)</label><input id="bank" maxlength="80" placeholder="Banka adı"></div>
+<div class="field full"><label for="iban">IBAN</label><input id="iban" maxlength="34" placeholder="TR00 0000 0000 0000 0000 0000 00" required></div>
+<div class="field full"><label style="display:flex;align-items:center;gap:9px"><input id="active" type="checkbox" checked style="width:auto"> Müşteriye açık (aktif)</label></div>
+<div class="field full actions"><button id="save" type="submit">Kaydı ekle</button><button id="cancel" type="button" class="secondary hidden">Düzenlemeyi iptal et</button></div>
+</form><div id="formMsg" class="notice hidden"></div>
+</section>
+<section class="card"><div class="top"><div><h2 style="margin:0">IBAN kayıtları</h2><div class="muted" style="font-size:13px">Kodlar otomatik artar: 001, 002, 003…</div></div></div><div id="records" class="list"><p class="muted">Bağlantı bekleniyor…</p></div></section>
+</main>
+<script>
+/* Supabase Project URL ve anon/public key değerlerini buraya ekle. Secret/service_role key kullanma. */
+const SUPABASE_URL="https://mnvjbjopyuhrwhkiqxxi.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_foi9vopn5WtTqwSybGYIgA_dCRJED2u";
+const ready=SUPABASE_URL.startsWith("https://")&&!SUPABASE_URL.includes("_BURAYA")&&!SUPABASE_ANON_KEY.includes("_BURAYA");
+const db=ready?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
+const $=id=>document.getElementById(id);let editingId=null;
+function msg(t,bad=false){$("formMsg").textContent=t;$("formMsg").classList.remove("hidden","error");if(bad)$("formMsg").classList.add("error")}
+function norm(v){return v.replace(/\s+/g,"").toUpperCase()}
+function valid(v){return /^TR[0-9A-Z]{24}$/.test(norm(v))}
+function slug(code){return "iban-"+String(code).padStart(3,"0")}
+function link(code){return new URL("../"+slug(code),location.href).href}
+async function copy(v,btn){try{await navigator.clipboard.writeText(v);let old=btn.textContent;btn.textContent="Kopyalandı ✓";setTimeout(()=>btn.textContent=old,1400)}catch(e){prompt("Bağlantıyı kopyala:",v)}}
+function reset(){editingId=null;$("recordForm").reset();$("active").checked=true;$("formTitle").textContent="Yeni IBAN ekle";$("save").textContent="Kaydı ekle";$("cancel").classList.add("hidden")}
+function edit(r){editingId=r.id;$("holder").value=r.holder;$("bank").value=r.bank||"";$("iban").value=r.iban;$("active").checked=r.is_active;$("formTitle").textContent=slug(r.code)+" düzenle";$("save").textContent="Değişiklikleri kaydet";$("cancel").classList.remove("hidden");scrollTo({top:0,behavior:"smooth"})}
+async function load(){
+ if(!ready){$("records").textContent="Kurulum bekleniyor: Supabase URL ve anon key alanlarını doldur.";return}
+ $("records").innerHTML='<p class="muted">Yükleniyor…</p>';
+ const {data,error}=await db.from("iban_accounts").select("*").order("code",{ascending:true});
+ if(error){$("records").textContent="Hata: "+error.message;return}
+ $("count").textContent=data.length;$("activeCount").textContent=data.filter(x=>x.is_active).length;$("records").innerHTML="";
+ if(!data.length){$("records").innerHTML='<p class="muted">Henüz kayıt yok. İlk IBAN kaydını ekleyebilirsin.</p>';return}
+ data.forEach(r=>{
+  const item=document.createElement("article");item.className="item";const main=document.createElement("div");main.className="item-main";
+  const code=document.createElement("div");code.className="code";code.textContent=slug(r.code).toUpperCase()+" · "+(r.is_active?"AKTİF":"PASİF");
+  const name=document.createElement("div");name.className="name";name.textContent=r.holder;
+  const iban=document.createElement("div");iban.className="iban";iban.textContent=(r.bank?r.bank+" · ":"")+r.iban;main.append(code,name,iban);
+  const acts=document.createElement("div");acts.className="item-actions";
+  const linkBtn=document.createElement("button");linkBtn.className="secondary";linkBtn.textContent="Linki kopyala";linkBtn.onclick=()=>copy(link(r.code),linkBtn);
+  const editBtn=document.createElement("button");editBtn.className="secondary";editBtn.textContent="Düzenle";editBtn.onclick=()=>edit(r);
+  const delBtn=document.createElement("button");delBtn.className="danger";delBtn.textContent="Sil";delBtn.onclick=async()=>{if(!confirm(slug(r.code)+" kaydını kalıcı silmek istiyor musun?"))return;const {error}=await db.from("iban_accounts").delete().eq("id",r.id);if(error)alert(error.message);else{if(editingId===r.id)reset();load()}};
+  acts.append(linkBtn,editBtn,delBtn);item.append(main,acts);$("records").append(item);
+ });
+}
+$("refresh").onclick=load;$("cancel").onclick=reset;
+$("recordForm").onsubmit=async e=>{
+ e.preventDefault();if(!ready){msg("Önce Supabase bağlantı bilgilerini ekle.",true);return}
+ const iban=norm($("iban").value);if(!valid(iban)){msg("Türkiye IBAN'ı TR ile başlayan 26 karakter olmalı.",true);return}
+ const payload={holder:$("holder").value.trim(),bank:$("bank").value.trim(),iban,is_active:$("active").checked};
+ $("save").disabled=true;const res=editingId?await db.from("iban_accounts").update(payload).eq("id",editingId):await db.from("iban_accounts").insert(payload);
+ $("save").disabled=false;if(res.error){msg("Kaydedilemedi: "+res.error.message,true);return}
+ msg(editingId?"Kayıt güncellendi.":"Yeni kayıt eklendi.");reset();load();
+};
+load();
+</script></body></html>
